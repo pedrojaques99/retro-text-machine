@@ -39,8 +39,9 @@ let animationFrameId;
 
 function resizeCanvas() {
     const container = canvas.parentElement;
-    canvas.width = container.clientWidth;
-    canvas.height = container.clientHeight;
+    // H.264 only accepts even dimensions: an odd one records an empty file.
+    canvas.width = container.clientWidth & ~1;
+    canvas.height = container.clientHeight & ~1;
 }
 
 function renderCanvas() {
