@@ -1,90 +1,33 @@
 # Retro Text Machine
 
-A web-based text animation tool that creates retro computing-style text effects and animations.
+Type a word, pick an effect, export it. Terminal-style animated text that runs in the browser.
 
-## Overview
+**[Open the app](https://pedrojaques99.github.io/retro-text-machine/)** · nothing to install
 
-Retro Text Machine is a creative tool that allows you to generate nostalgic, retro-computing style text animations. Perfect for creating eye-catching titles, logos, or visual elements for your projects with a vintage computing aesthetic.
+![Preview](preview.gif)
 
-## Features
+## What it does
 
-- **Multiple Animation Styles**: Choose from various animation modes including:
-  - Signal Wave
-  - Digital Rain (Matrix-style)
-  - Clean Data Stream
-  - Typewriter
-  - Pixelate
-  - Neon Pulse
-  - Pulse Effect
-  - Simple Glitch
-  - Rotation
-  - DVD Bounce
-  - Static Display
+- **Effects:** signal wave, digital rain, data stream, typewriter, pixelate, neon pulse, pulse, glitch, rotation, DVD bounce and static.
+- **Controls:** font, size, text and background color, speed, intensity, scanlines, scan and glow.
+- **Export:** PNG, a 3-second GIF (up to 960 px wide) and a 3-second MP4 at canvas size. Firefox exports WebM instead of MP4.
 
-- **Customization Options**:
-  - Font selection (VT323, Share Tech Mono, Courier New, and more)
-  - Adjustable font size
-  - Custom text and background colors
-  - Animation speed and intensity controls
-  - Text multiplier
-  - Global intensity adjustment
+The export contains what is drawn on the canvas, at the size of your browser window. For a larger file, use a larger window.
 
-- **Visual Effects**:
-  - Scanlines overlay
-  - Retro scan effect
-  - Retro glow effect
-  - Dark and light themes
+## Run it locally
 
-- **Export Capabilities**:
-  - Capture static screenshots
-  - Export animations as GIF
-  - Export animations as MP4
+```bash
+git clone https://github.com/pedrojaques99/retro-text-machine
+cd retro-text-machine
+npx serve
+```
 
-## Getting Started
+It uses JavaScript modules, so opening `index.html` straight from the folder does not work. Plain HTML, CSS and JavaScript, no build step.
 
-### Prerequisites
+## Credits
 
-- Modern web browser (Chrome, Firefox, Safari, Edge)
-- Node.js and npm (for development)
-
-### Installation
-
-1. Clone the repository:
-   ```
-   git clone https://github.com/yourusername/retro-text-machine.git
-   cd retro-text-machine
-   ```
-
-2. No installation needed! Simply open the index.html file in your browser to start using the application.
-
-### Usage
-
-1. Enter your desired text in the "INPUT TEXT" field
-2. Select a font from the dropdown menu
-3. Adjust the font size using the slider
-4. Choose your preferred text and background colors
-5. Select an animation mode
-6. Adjust animation speed and intensity as needed
-7. Toggle additional effects (scanlines, retro scan, retro glow)
-8. Use the export buttons to save your creation
-
-## Development
-
-The project is built using:
-- HTML5 Canvas for rendering
-- Vanilla JavaScript for animations and effects
-- CSS for styling
-
-If you want to modify the code:
-
-1. Make your changes to the HTML, CSS, or JavaScript files
-2. Refresh your browser to see the changes
+GIF encoding by [gif.js](https://github.com/jnordberg/gif.js). Made by [Visant](https://visant.co).
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Acknowledgments
-
-- Inspired by retro computing systems and CRT displays
-- Uses [gif.js](https://github.com/jnordberg/gif.js) for GIF export functionality 
+[MIT](LICENSE)
