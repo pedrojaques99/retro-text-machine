@@ -4,101 +4,109 @@ const captureButton = document.getElementById('captureButton');
 const exportGifButton = document.getElementById('exportGifButton');
 const exportMp4Button = document.getElementById('exportMp4Button');
 
-let isRecording = false;
-let recordedFrames = [];
-let recordingStartTime = 0;
+const DURATION_MS = 3000;
+const GIF_FPS = 15;
+const GIF_MAX_WIDTH = 960;
+const GIF_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.worker.js';
 
-function startRecording() {
-    if (isRecording) return;
-    
-    isRecording = true;
-    recordedFrames = [];
-    recordingStartTime = performance.now();
-    
-    // Show recording indicator
-    const indicator = document.createElement('div');
-    indicator.id = 'recordingIndicator';
-    indicator.style.position = 'absolute';
-    indicator.style.top = '10px';
-    indicator.style.left = '10px';
-    indicator.style.backgroundColor = 'rgba(255, 0, 0, 0.7)';
-    indicator.style.color = 'white';
-    indicator.style.padding = '5px 10px';
-    indicator.style.borderRadius = '5px';
-    indicator.style.zIndex = '100';
-    indicator.textContent = 'RECORDING...';
-    document.body.appendChild(indicator);
-    
-    // Stop recording after 3 seconds
-    setTimeout(stopRecording, 3000);
-}
+let busy = false;
 
-function stopRecording() {
-    if (!isRecording) return;
-    
-    isRecording = false;
-    
-    // Remove recording indicator
-    const indicator = document.getElementById('recordingIndicator');
-    if (indicator) {
-        document.body.removeChild(indicator);
-    }
-    
-    return recordedFrames;
-}
-
-function exportGif() {
-    startRecording();
-    
-    setTimeout(() => {
-        const frames = stopRecording();
-        if (!frames || frames.length === 0) return;
-        
-        // Create a GIF using gif.js
-        const gif = new GIF({
-            workers: 2,
-            quality: 10,
-            width: canvas.width,
-            height: canvas.height
-        });
-        
-        // Add frames to the GIF
-        const promises = frames.map(frame => {
-            return new Promise(resolve => {
-                const img = new Image();
-                img.onload = () => {
-                    gif.addFrame(img, { delay: 1000 / 30 }); // 30 FPS
-                    resolve();
-                };
-                img.src = frame;
-            });
-        });
-        
-        Promise.all(promises).then(() => {
-            gif.on('finished', blob => {
-                // Create download link
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(blob);
-                link.download = 'text-animation.gif';
-                link.click();
-            });
-            
-            gif.render();
-        });
-    }, 3100);
-}
-
-function exportMp4() {
-    alert("MP4 export requires a server-side component. This is a simplified version that captures frames. In a full implementation, these frames would be sent to a server for MP4 encoding.");
-    startRecording();
-}
-
-captureButton.addEventListener('click', () => {
+function download(href, name) {
     const link = document.createElement('a');
-    link.download = 'text-animation.png';
-    link.href = canvas.toDataURL('image/png');
+    link.href = href;
+    link.download = name;
     link.click();
-});
+    if (href.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(href), 10000);
+}
 
-exportGifButton.addEventListener('click', exportGif);
-exportMp4Button.addEventListener('click', exportMp4); 
+// Runs one export at a time and shows its progress on the button itself.
+async function withButton(button, task) {
+    if (busy) return;
+    busy = true;
+    const label = button.textContent;
+    button.disabled = true;
+    try {
+        await task((text) => { button.textContent = text; });
+        button.textContent = label;
+    } catch (error) {
+        console.error(error);
+        button.textContent = 'EXPORT FAILED';
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+        button.textContent = label;
+    } finally {
+        button.disabled = false;
+        busy = false;
+    }
+}
+
+function captureFrames() {
+    const scale = Math.min(1, GIF_MAX_WIDTH / canvas.width);
+    const width = Math.round(canvas.width * scale);
+    const height = Math.round(canvas.height * scale);
+    const total = Math.round((DURATION_MS / 1000) * GIF_FPS);
+    const frames = [];
+
+    return new Promise((resolve) => {
+        const timer = setInterval(() => {
+            const frame = document.createElement('canvas');
+            frame.width = width;
+            frame.height = height;
+            const ctx = frame.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(canvas, 0, 0, width, height);
+            frames.push(ctx);
+            if (frames.length >= total) {
+                clearInterval(timer);
+                resolve({ frames, width, height });
+            }
+        }, 1000 / GIF_FPS);
+    });
+}
+
+async function exportGif(status) {
+    status('RECORDING...');
+    // Browsers refuse a worker from another origin, so it is loaded as a local blob.
+    const response = await fetch(GIF_WORKER);
+    if (!response.ok) throw new Error(`gif worker: ${response.status}`);
+    const workerScript = URL.createObjectURL(await response.blob());
+
+    const { frames, width, height } = await captureFrames();
+    const gif = new GIF({ workers: 2, quality: 10, width, height, workerScript });
+    frames.forEach((ctx) => gif.addFrame(ctx, { delay: 1000 / GIF_FPS }));
+
+    const blob = await new Promise((resolve) => {
+        gif.on('progress', (p) => status(`ENCODING ${Math.round(p * 100)}%`));
+        gif.on('finished', resolve);
+        gif.render();
+    });
+    URL.revokeObjectURL(workerScript);
+    download(URL.createObjectURL(blob), 'text-animation.gif');
+}
+
+// MP4 where the browser can record it (Chrome, Edge, Safari), WebM elsewhere (Firefox).
+const videoType = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm']
+    .find((type) => window.MediaRecorder?.isTypeSupported(type));
+const videoExtension = videoType?.startsWith('video/mp4') ? 'mp4' : 'webm';
+
+async function exportVideo(status) {
+    if (!videoType) throw new Error('This browser cannot record video');
+    status('RECORDING...');
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: videoType, videoBitsPerSecond: 12_000_000 });
+    const chunks = [];
+
+    const blob = await new Promise((resolve, reject) => {
+        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+        recorder.onerror = (event) => reject(event.error);
+        recorder.onstop = () => resolve(new Blob(chunks, { type: videoType }));
+        recorder.start();
+        setTimeout(() => recorder.stop(), DURATION_MS);
+    });
+    stream.getTracks().forEach((track) => track.stop());
+    if (!blob.size) throw new Error('Empty recording');
+    download(URL.createObjectURL(blob), `text-animation.${videoExtension}`);
+}
+
+captureButton.addEventListener('click', () => download(canvas.toDataURL('image/png'), 'text-animation.png'));
+exportGifButton.addEventListener('click', () => withButton(exportGifButton, exportGif));
+exportMp4Button.addEventListener('click', () => withButton(exportMp4Button, exportVideo));
+if (videoExtension === 'webm') exportMp4Button.textContent = 'EXPORT WEBM';
